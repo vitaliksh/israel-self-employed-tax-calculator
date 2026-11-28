@@ -24,6 +24,7 @@ function input() {
   return { ...values, actualInsuranceMonthly, incomeTaxPaid, oldAgePension: $('#old-age-pension').checked, insuredSalary: values.salaryMonthly * values.salaryMonths, studyFundSalaryBase: 0 };
 }
 function format(value) { return currency.format(value); }
+function formatSigned(value) { return value < 0 ? `−${format(-value)}` : format(value); }
 function formatMoneyInput(field) {
   const raw = field.value.replaceAll(',', '');
   if (!raw) return;
@@ -32,7 +33,14 @@ function formatMoneyInput(field) {
 function formatMonetaryInputs(container = document) { container.querySelectorAll('[data-money]').forEach(formatMoneyInput); }
 function render() {
   const result = calculateSelfEmployedTax(input(), parameters);
-  $('#income-tax').value = format(result.incomeTax); $('#income-tax').textContent = format(result.incomeTax);
+  const incomeTaxText = formatSigned(result.incomeTax);
+  $('#income-tax').value = incomeTaxText; $('#income-tax').textContent = incomeTaxText;
+  $('#income-tax-title').textContent = result.incomeTax < 0 ? 'מס הכנסה — צפוי החזר' : 'מס הכנסה';
+  $('#income-tax-detail').textContent = result.annuity.entered
+    ? `עסק: ${format(result.businessIncomeTax)} · קצבה: ${format(result.annuity.tax)} · נוכה מהקצבה: −${format(result.annuity.taxWithheld)}`
+    : '';
+  $('#annuity-total').textContent = result.annuity.monthly ? `סה״כ קצבה לתקופה: ${format(result.annuity.monthly)} × ${result.months} חודשים = ${format(result.annuity.total)}` : '';
+  $('#annuity-tax-total').textContent = result.annuity.taxMonthly ? `סה״כ נוכה לתקופה: ${format(result.annuity.taxMonthly)} × ${result.months} חודשים = ${format(result.annuity.taxWithheld)}` : '';
   $('#insurance').value = format(result.insurance.total); $('#insurance').textContent = format(result.insurance.total);
   $('#insurance-monthly').textContent = result.insurance.exempt
     ? 'פטור/ה מביטוח לאומי עקב קצבת זיקנה'
@@ -60,11 +68,14 @@ function render() {
   $('#study-deduction').textContent = `−${format(result.benefits.studyDeduction)}`;
   $('#taxable-income').value = format(result.combinedTaxable); $('#taxable-income').textContent = format(result.combinedTaxable);
   const rows = [
-    ['שכר ברוטו לתקופה', format(result.salaryAnnual)], ['הכנסה משולבת לתקופה לפני הטבות', format(result.salaryAnnual + input().selfIncome)],
+    ['שכר ברוטו לתקופה', format(result.salaryAnnual)], ...(result.annuity.entered ? [['קצבה לתקופה', format(result.annuity.total)]] : []), ['הכנסה משולבת לתקופה לפני הטבות', format(result.combinedBeforeBenefits)],
     ['הכנסה לא מבוטחת לפנסיה', format(result.benefits.uninsuredIncome)], ['ניכוי מוכר לפנסיה', `−${format(result.benefits.pensionDeduction)}`], ['זיכוי פנסיה', `−${format(result.benefits.pensionCredit)}`], ['ניכוי מוכר לקרן השתלמות', `−${format(result.benefits.studyDeduction)}`], [result.insurance.deductionSource === 'actual-paid' ? 'ניכוי ביטוח לאומי לפי תשלום בפועל' : '52% מביטוח לאומי כהוצאה מוכרת', `−${format(result.insurance.incomeTaxDeduction)}`],
-    ['מדרגות מס ונקודות זיכוי לתקופה', `${input().salaryMonths} חודשים`], ['מס על השכר לפני נקודות זיכוי', format(result.salaryTax.gross)], ['נקודות זיכוי שנוצלו בשכר', `−${format(result.salaryTax.credits)}`], ['יתרת נקודות זיכוי לעסק', format(result.unusedCreditPointsValue)],
+    ['מדרגות מס ונקודות זיכוי לתקופה', `${input().salaryMonths} חודשים`], ['מס על השכר לפני נקודות זיכוי', format(result.salaryTax.gross)], ['נקודות זיכוי שנוצלו בשכר', `−${format(result.salaryTax.credits)}`],
+    ...(result.annuity.entered ? [['מס על הקצבה לפני נקודות זיכוי', format(result.annuityTaxBeforeCredits)], ['נקודות זיכוי שנוצלו בקצבה', `−${format(result.annuity.creditPointsUsed)}`], ['מס על הקצבה', format(result.annuity.tax)]] : []),
+    ['יתרת נקודות זיכוי לעסק', format(result.unusedCreditPointsForBusiness)],
     ['מס בגין העסק לפני נקודות זיכוי', format(result.selfIncomeTaxBeforeCredits)], ['נקודות זיכוי שנוצלו בעסק', `−${format(result.creditPointsUsedForBusiness)}`], ['זיכוי פנסיה', `−${format(result.benefits.pensionCredit)}`],
-    ['מס הכנסה בגין העסק', format(result.incomeTax)], ['בסיס ביטוח לאחר נוסחת ביטוח לאומי', format(result.insurance.adjustedBase)], ['בסיס ביטוח בשיעור מופחת', format(result.insurance.reducedBase)], ['בסיס ביטוח בשיעור מלא', format(result.insurance.fullBase)]
+    ['מס הכנסה בגין העסק', format(result.businessIncomeTax)],
+    ...(result.annuity.entered ? [['מס שנוכה מהקצבה', `−${format(result.annuity.taxWithheld)}`], ['סה״כ מס הכנסה', formatSigned(result.incomeTax)]] : []), ['בסיס ביטוח לאחר נוסחת ביטוח לאומי', format(result.insurance.adjustedBase)], ['בסיס ביטוח בשיעור מופחת', format(result.insurance.reducedBase)], ['בסיס ביטוח בשיעור מלא', format(result.insurance.fullBase)]
   ];
   $('#breakdown').innerHTML = rows.map(([name, value]) => `<dt>${name}</dt><dd>${value}</dd>`).join('');
   renderSettlement(result.settlement);
@@ -77,7 +88,7 @@ function renderSettlement(settlement) {
   $('#settlement-card').classList.toggle('hidden', !settlement.entered);
   [['#settlement-income-tax', settlement.incomeTax], ['#settlement-insurance', settlement.insurance]].forEach(([selector, line]) => {
     const row = $(selector);
-    row.querySelector('[data-cell="calculated"]').textContent = format(line.calculated);
+    row.querySelector('[data-cell="calculated"]').textContent = formatSigned(line.calculated);
     row.querySelector('[data-cell="paid"]').textContent = line.entered ? format(line.paid) : 'לא הוזן';
     const balanceCell = row.querySelector('[data-cell="balance"]');
     const shortLabel = line.balance > 0 ? 'לתשלום' : line.balance < 0 ? 'להחזר' : 'אין יתרה';
@@ -108,10 +119,10 @@ function saveEditedParameters() {
   saveParameters(parameters); render();
 }
 function renderFormulas() { $('#formula-list').innerHTML = [
-  ['מס הכנסה', 'כל מדרגות המס, נקודות הזיכוי ותקרות ההטבה מותאמות למספר החודשים שנבחר. שלב 1: השכר ברוטו ממלא תחילה את מדרגות המס לתקופה ומנצל את נקודות הזיכוי לתקופה עד לגובה המס שלו. שלב 2: ההכנסה מעסק, לאחר ניכויים מוכרים, מחושבת רק מהיתרה במדרגה שבה הסתיים השכר ומהמדרגות שמעליה. שלב 3: מהמס בגין העסק מופחתות רק נקודות הזיכוי שלא נוצלו בשכר וזיכוי הפנסיה. המס שנוכה מהשכר אינו מתווסף לתוצאה — התוצאה היא המס בגין ההכנסה כעצמאי בלבד.', 'Tax business = max(0, Tax(salary + business − deductions) − Tax(salary) − unused credit points − pension credit)'],
-    ['ביטוח לאומי ובריאות', 'מקבל/ת קצבת זיקנה פטור/ה מחישוב זה. אחרת, בסיס הביטוח מחושב רק מההכנסה מעסק לפי נוסחת ביטוח לאומי. השכר אינו מחויב כאן; הוא משמש רק לקביעת המדרגה ולבדיקת תקרת ההכנסה. כאשר מוזן תשלום חודשי בפועל, סה״כ ששולם לתקופה = תשלום חודשי × מספר החודשים. הסה״כ מחליף רק את הניכוי למס הכנסה: 65% ממנו נחשבים לביטוח לאומי ומהם 52% מוכרים לניכוי.', 'X = (Y + B × 0.52 × (t2 − t1)) / (1 + 0.52 × t2)'],
+  ['מס הכנסה', 'כל מדרגות המס, נקודות הזיכוי ותקרות ההטבה מותאמות למספר החודשים שנבחר. שלב 1: השכר ברוטו ממלא תחילה את מדרגות המס לתקופה ומנצל את נקודות הזיכוי לתקופה עד לגובה המס שלו. המס שנוכה מהשכר אינו מתווסף לתוצאה. שלב 2: הקצבה (קצבה חודשית × מספר החודשים) ממלאת את המדרגות שאחרי השכר. המס עליה מחושב ומתווסף לתוצאה, בניכוי נקודות זיכוי שלא נוצלו בשכר. שלב 3: ההכנסה מעסק, לאחר ניכויים מוכרים, מחושבת מהיתרה במדרגה שבה הסתיימה הקצבה ומהמדרגות שמעליה; מהמס בגין העסק מופחתות נקודות הזיכוי שנותרו וזיכוי הפנסיה. שלב 4: בסיכום הכולל יורד המס שמשלם הקצבה ניכה במקור. תוצאה שלילית — נוכה מהקצבה יותר מהנדרש וצפוי החזר. החישוב אינו כולל פטור על קצבה מזכה; אם קיים, יש להזין את החלק החייב.', 'Tax = Tax business + Tax annuity − annuity tax withheld; Tax annuity = Tax(salary + annuity) − Tax(salary) − credits; Tax business = Tax(salary + annuity + business − deductions) − Tax(salary + annuity) − credits − pension credit'],
+    ['ביטוח לאומי ובריאות', 'מקבל/ת קצבת זיקנה פטור/ה מחישוב זה. אחרת, בסיס הביטוח מחושב רק מההכנסה מעסק לפי נוסחת ביטוח לאומי. השכר אינו מחויב כאן; הוא משמש רק לקביעת המדרגה ולבדיקת תקרת ההכנסה. קצבה היא הכנסה שנייה: ההכנסה מעבודה ממלאת קודם את המדרגה המופחתת ואת התקרה, והקצבה נספרת אחריה; דמי הביטוח על הקצבה מנוכים במקור על ידי משלם הקצבה. לכן הקצבה אינה משנה את דמי הביטוח על העסק. כאשר מוזן תשלום חודשי בפועל, סה״כ ששולם לתקופה = תשלום חודשי × מספר החודשים. הסה״כ מחליף רק את הניכוי למס הכנסה: 65% ממנו נחשבים לביטוח לאומי ומהם 52% מוכרים לניכוי.', 'X = (Y + B × 0.52 × (t2 − t1)) / (1 + 0.52 × t2)'],
   ['פנסיה וקרן השתלמות', 'הפקדה שנתית מומרת תחילה לחלק היחסי בתקופה. ניכוי פנסיה מחושב עד 11% מהכנסה עסקית שאינה מבוטחת; יתרה עשויה לזכות בזיכוי של 35% עד 5%. קרן השתלמות: עד 4.5% מהכנסה עסקית, לאחר קיזוז שכר קובע שבו המעסיק הפקיד לקרן.', 'period contribution = annual contribution × months / 12'],
-  ['יתרה לתשלום או להחזר', 'לכל תשלום בנפרד: הסכום המחושב לתקופה פחות הסכום ששולם עבור אותה תקופה. מס הכנסה מושווה למס בגין העסק בלבד (ללא המס שנוכה מהשכר). ביטוח לאומי מושווה לסך ביטוח לאומי ובריאות. יתרה חיובית — לתשלום; יתרה שלילית — צפוי החזר. תשלום שלא הוזן אינו נכלל בסיכום.', 'balance = calculated − paid; total = balance(income tax) + balance(insurance)']
+  ['יתרה לתשלום או להחזר', 'לכל תשלום בנפרד: הסכום המחושב לתקופה פחות הסכום ששולם עבור אותה תקופה. מס הכנסה מושווה לסך המס המחושב: מס בגין העסק ומס על הקצבה, בניכוי המס שנוכה מהקצבה (ללא המס שנוכה מהשכר). ביטוח לאומי מושווה לסך ביטוח לאומי ובריאות. יתרה חיובית — לתשלום; יתרה שלילית — צפוי החזר. תשלום שלא הוזן אינו נכלל בסיכום.', 'balance = calculated − paid; total = balance(income tax) + balance(insurance)']
 ].map(([title, text, equation]) => `<article class="formula"><h3>${title}</h3><p>${text}</p><p class="formula-equation">${equation}</p></article>`).join(''); }
 
 function renderFullCalculation(result) {
@@ -130,12 +141,15 @@ function renderFullCalculation(result) {
   const allPointsValue = input().creditPoints * periodPointValue;
   $('#full-calculation').innerHTML = `
     <section><h3>מס הכנסה</h3><p class="subtle">תקופת החישוב: ${input().salaryMonths} חודשים</p>${rows([
-      ['שכר ברוטו לתקופה', format(result.salaryAnnual)], ['הכנסה מעסק לתקופה', format(input().selfIncome)], ['ניכוי ביטוח לאומי', result.insurance.deductionSource === 'actual-paid' ? `תשלום בפועל ${format(result.insurance.actualPaidMonthly)} × ${result.months} ח׳ = ${format(result.insurance.actualPaidTotal)} × 65% × 52% = −${format(result.insurance.incomeTaxDeduction)}` : `−${format(result.insurance.incomeTaxDeduction)}`], ['ניכויים מוכרים', `−${format(result.benefits.totalDeduction + result.insurance.incomeTaxDeduction)}`], ['הכנסה חייבת למס לתקופה', format(result.combinedTaxable)]
-    ])}${brackets('חישוב מס על השכר לפני נקודות זיכוי', result.salaryTax.brackets)}${brackets('חישוב מס בגין העסק לפני נקודות זיכוי', result.combinedTax.brackets, result.salaryTax.brackets)}${rows([
-      ['שווי נקודת זיכוי אחת לתקופה', format(periodPointValue)], ['חישוב נקודות זיכוי לתקופה', `${input().creditPoints} × ${format(periodPointValue)} = ${format(allPointsValue)}`], ['נקודות זיכוי שנוצלו בשכר', `−${format(result.salaryTax.credits)}`], ['יתרת נקודות זיכוי לעסק', format(result.unusedCreditPointsValue)], ['נקודות זיכוי שנוצלו בעסק', `−${format(result.creditPointsUsedForBusiness)}`], ['זיכוי פנסיה', `−${format(result.benefits.pensionCredit)}`], ['מס הכנסה סופי בגין העסק', format(result.incomeTax)]
+      ['שכר ברוטו לתקופה', format(result.salaryAnnual)], ...(result.annuity.entered ? [['קצבה לתקופה', `${format(result.annuity.monthly)} × ${result.months} ח׳ = ${format(result.annuity.total)}`]] : []), ['הכנסה מעסק לתקופה', format(input().selfIncome)], ['ניכוי ביטוח לאומי', result.insurance.deductionSource === 'actual-paid' ? `תשלום בפועל ${format(result.insurance.actualPaidMonthly)} × ${result.months} ח׳ = ${format(result.insurance.actualPaidTotal)} × 65% × 52% = −${format(result.insurance.incomeTaxDeduction)}` : `−${format(result.insurance.incomeTaxDeduction)}`], ['ניכויים מוכרים', `−${format(result.benefits.totalDeduction + result.insurance.incomeTaxDeduction)}`], ['הכנסה חייבת למס לתקופה', format(result.combinedTaxable)]
+    ])}${brackets('חישוב מס על השכר לפני נקודות זיכוי', result.salaryTax.brackets)}${result.annuity.entered ? brackets('חישוב מס על הקצבה לפני נקודות זיכוי', result.salaryAndAnnuityTax.brackets, result.salaryTax.brackets) : ''}${brackets('חישוב מס בגין העסק לפני נקודות זיכוי', result.combinedTax.brackets, result.salaryAndAnnuityTax.brackets)}${rows([
+      ['שווי נקודת זיכוי אחת לתקופה', format(periodPointValue)], ['חישוב נקודות זיכוי לתקופה', `${input().creditPoints} × ${format(periodPointValue)} = ${format(allPointsValue)}`], ['נקודות זיכוי שנוצלו בשכר', `−${format(result.salaryTax.credits)}`],
+      ...(result.annuity.entered ? [['יתרת נקודות זיכוי לאחר השכר', format(result.unusedCreditPointsValue)], ['מס על הקצבה לפני נקודות זיכוי', format(result.annuityTaxBeforeCredits)], ['נקודות זיכוי שנוצלו בקצבה', `−${format(result.annuity.creditPointsUsed)}`], ['מס על הקצבה', format(result.annuity.tax)]] : []),
+      ['יתרת נקודות זיכוי לעסק', format(result.unusedCreditPointsForBusiness)], ['מס בגין העסק לפני נקודות זיכוי', format(result.selfIncomeTaxBeforeCredits)], ['נקודות זיכוי שנוצלו בעסק', `−${format(result.creditPointsUsedForBusiness)}`], ['זיכוי פנסיה', `−${format(result.benefits.pensionCredit)}`], ['מס הכנסה סופי בגין העסק', format(result.businessIncomeTax)],
+      ...(result.annuity.entered ? [['מס שנוכה מהקצבה', `${format(result.annuity.taxMonthly)} × ${result.months} ח׳ = −${format(result.annuity.taxWithheld)}`], ['סה״כ מס הכנסה', `${format(result.businessIncomeTax)} + ${format(result.annuity.tax)} − ${format(result.annuity.taxWithheld)} = ${formatSigned(result.incomeTax)}`]] : [])
     ])}</section>
     <section><h3>ביטוח לאומי</h3><p class="subtle">${result.insurance.exempt ? 'מקבל/ת קצבת זיקנה: ביטוח לאומי והניכוי בגינו הם ₪0.' : `הסכומים מותאמים ל-${input().salaryMonths} חודשים.`}</p>${result.insurance.exempt ? '' : rows([
-      ['הכנסה מעסק', format(input().selfIncome)], ['ניכוי פנסיה בבסיס ביטוח לאומי', `−${format(result.insurance.pensionFundDeduction)}`], ['ניכוי קרן השתלמות בבסיס ביטוח לאומי', `−${format(result.insurance.studyFundDeduction)}`], ['הכנסה לעסק לאחר ניכויי הפקדות', format(result.insurance.incomeAfterContributionDeductions)], ['שכר לקביעת מדרגה ותקרה בלבד', format(result.salaryAnnual)], ['תקרת בסיס לתקופה', format(result.insurance.maximumBaseForPeriod)], ['בסיס לפני התאמה', format(result.insurance.rawBase)], ['בסיס לאחר נוסחת התאמה', format(result.insurance.adjustedBase)], ['בסיס בשיעור מופחת', format(result.insurance.reducedBase)], ['בסיס בשיעור מלא', format(result.insurance.fullBase)], ['ביטוח לאומי', format(result.insurance.national)], ['ביטוח בריאות', format(result.insurance.health)], ['סה״כ ביטוח לאומי ובריאות', format(result.insurance.total)]
+      ['הכנסה מעסק', format(input().selfIncome)], ['ניכוי פנסיה בבסיס ביטוח לאומי', `−${format(result.insurance.pensionFundDeduction)}`], ['ניכוי קרן השתלמות בבסיס ביטוח לאומי', `−${format(result.insurance.studyFundDeduction)}`], ['הכנסה לעסק לאחר ניכויי הפקדות', format(result.insurance.incomeAfterContributionDeductions)], ['שכר לקביעת מדרגה ותקרה בלבד', format(result.salaryAnnual)], ...(result.annuity.total ? [['קצבה — הכנסה שנייה, אינה משפיעה על העסק', format(result.annuity.total)]] : []), ['תקרת בסיס לתקופה', format(result.insurance.maximumBaseForPeriod)], ['בסיס לפני התאמה', format(result.insurance.rawBase)], ['בסיס לאחר נוסחת התאמה', format(result.insurance.adjustedBase)], ['בסיס בשיעור מופחת', format(result.insurance.reducedBase)], ['בסיס בשיעור מלא', format(result.insurance.fullBase)], ['ביטוח לאומי', format(result.insurance.national)], ['ביטוח בריאות', format(result.insurance.health)], ['סה״כ ביטוח לאומי ובריאות', format(result.insurance.total)]
     ])}</section>
     <section><h3>הפקדות לתקופה</h3>${rows([
       ['הפקדה שנתית לפנסיה', format(input().pension)], ['חלק הפנסיה לתקופה', format(result.benefits.pensionContributionForPeriod)], ['הפקדה שנתית לקרן השתלמות', format(input().studyFund)], ['חלק קרן ההשתלמות לתקופה', format(result.benefits.studyContributionForPeriod)]
@@ -313,7 +327,6 @@ function renderPrintHeader(client, record) {
   $('#print-header').innerHTML = `<h2>מחשבון מס לעצמאי — 2026</h2><p>${parts.join(' · ')}</p>`;
 }
 // Fields marked data-private (personal note) never reach the printout or the clipboard.
-// Fields marked data-agreement get their own block instead of the general inputs list.
 function printRows(fields) {
   return fields.flatMap((field) => {
     const label = field.closest('label')?.firstChild?.textContent.trim() || field.name;
@@ -325,10 +338,7 @@ function printRows(fields) {
 const definitionList = (rows) => `<dl>${rows.map(([label, value]) => `<dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd>`).join('')}</dl>`;
 function renderPrintInputs() {
   const fields = formFields().filter((field) => !field.matches('[data-private]'));
-  $('#print-inputs').innerHTML = `<h2>נתונים שהוזנו</h2>${definitionList(printRows(fields.filter((field) => !field.matches('[data-agreement]'))))}`;
-  const agreementRows = printRows(fields.filter((field) => field.matches('[data-agreement]')));
-  $('#print-agreement').innerHTML = agreementRows.length ? `<h2>סוכם עם הלקוח ושולם בפועל</h2>${definitionList(agreementRows)}` : '';
-  $('#print-agreement').classList.toggle('print-empty', !agreementRows.length);
+  $('#print-inputs').innerHTML = `<h2>נתונים שהוזנו</h2>${definitionList(printRows(fields))}`;
 }
 function preparePrintContent() { updateClientStatus(); renderPrintInputs(); }
 window.addEventListener('beforeprint', preparePrintContent);
@@ -359,7 +369,6 @@ function copySections() {
   const header = $('#print-header');
   sections.push({ title: clean(header.querySelector('h2').textContent), subtitle: clean(header.querySelector('p').textContent), blocks: [] });
   sections.push({ blocks: contentBlocks($('#print-inputs')) });
-  if (!$('#print-agreement').classList.contains('print-empty')) sections.push({ blocks: contentBlocks($('#print-agreement')) });
   sections.push({ blocks: contentBlocks($('.taxable-card')) });
   sections.push({ blocks: [{ heading: 'תוצאות' }, { rows: [...document.querySelectorAll('.result-grid article')].map((card) => [clean(card.querySelector('h3').textContent), clean(card.querySelector('output').textContent), clean(card.querySelector('small')?.textContent)]) }] });
   if (isShown($('#settlement-card'))) sections.push({ blocks: contentBlocks($('#settlement-card')) });

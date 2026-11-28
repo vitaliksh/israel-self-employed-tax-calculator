@@ -75,18 +75,33 @@ function calculateCore(input, parameters) {
     // This actual-payment deduction replaces, rather than supplements, the estimated 52% deduction.
     insurance.incomeTaxDeduction = round(insurance.actualPaidNational * .52);
   }
-  const combinedBeforeBenefits = salaryAnnual + input.selfIncome;
+  // Annuity (pension payments received): monthly amounts × months. It is taxed at the regular
+  // brackets, stacked after salary and before business. For National Insurance it is a second
+  // income charged by the payer at source, so it never takes the business's reduced tier or ceiling.
+  const annuityTotal = round((input.annuityMonthly || 0) * months);
+  const annuityTaxWithheld = round((input.annuityTaxMonthly || 0) * months);
+  const combinedBeforeBenefits = salaryAnnual + annuityTotal + input.selfIncome;
   const combinedTaxable = Math.max(0, combinedBeforeBenefits - benefits.totalDeduction - insurance.incomeTaxDeduction);
   const salaryTax = calculateIncomeTax(salaryAnnual, input.creditPoints, parameters, months);
+  const salaryAndAnnuityTax = calculateIncomeTax(Math.min(combinedTaxable, salaryAnnual + annuityTotal), 0, parameters, months);
   const combinedTax = calculateIncomeTax(combinedTaxable, input.creditPoints, parameters, months);
-  // Salary occupies the lower brackets first. The business tax is only the increase
-  // above the salary's gross tax, reduced by credit points that salary did not use.
+  // Salary occupies the lower brackets first, the annuity next, the business on top.
+  // Each layer's tax is the increase in gross tax it causes; credit points that salary
+  // did not use go to the annuity first and then to the business.
   const combinedGrossTax = calculateIncomeTax(combinedTaxable, 0, parameters, months).gross;
-  const selfIncomeTaxBeforeCredits = round(Math.max(0, combinedGrossTax - salaryTax.gross));
+  const annuityTaxBeforeCredits = round(Math.max(0, salaryAndAnnuityTax.gross - salaryTax.gross));
+  const selfIncomeTaxBeforeCredits = round(Math.max(0, combinedGrossTax - Math.max(salaryTax.gross, salaryAndAnnuityTax.gross)));
   const unusedCreditPointsValue = round(Math.max(0, input.creditPoints * parameters.incomeTax.creditPointAnnualValue * (months / 12) - salaryTax.credits));
-  const creditPointsUsedForBusiness = round(Math.min(selfIncomeTaxBeforeCredits, unusedCreditPointsValue));
-  const incomeTax = round(Math.max(0, selfIncomeTaxBeforeCredits - creditPointsUsedForBusiness - benefits.pensionCredit));
-  return { months, salaryAnnual, combinedBeforeBenefits, combinedTaxable, benefits, salaryTax, combinedTax, selfIncomeTaxBeforeCredits, unusedCreditPointsValue, creditPointsUsedForBusiness, incomeTax, insurance, total:round(incomeTax + insurance.total) };
+  const creditPointsUsedForAnnuity = round(Math.min(annuityTaxBeforeCredits, unusedCreditPointsValue));
+  const annuityTax = round(annuityTaxBeforeCredits - creditPointsUsedForAnnuity);
+  const unusedCreditPointsForBusiness = round(unusedCreditPointsValue - creditPointsUsedForAnnuity);
+  const creditPointsUsedForBusiness = round(Math.min(selfIncomeTaxBeforeCredits, unusedCreditPointsForBusiness));
+  const businessIncomeTax = round(Math.max(0, selfIncomeTaxBeforeCredits - creditPointsUsedForBusiness - benefits.pensionCredit));
+  // Total income tax: business tax + annuity tax, minus the tax the annuity payer already withheld.
+  // A negative result means more was withheld from the annuity than is due.
+  const incomeTax = round(businessIncomeTax + annuityTax - annuityTaxWithheld);
+  const annuity = { entered: annuityTotal > 0 || annuityTaxWithheld > 0, monthly: round(input.annuityMonthly || 0), total: annuityTotal, taxMonthly: round(input.annuityTaxMonthly || 0), taxWithheld: annuityTaxWithheld, taxBeforeCredits: annuityTaxBeforeCredits, creditPointsUsed: creditPointsUsedForAnnuity, tax: annuityTax, balance: round(annuityTax - annuityTaxWithheld) };
+  return { months, salaryAnnual, annuity, combinedBeforeBenefits, combinedTaxable, benefits, salaryTax, salaryAndAnnuityTax, combinedTax, annuityTaxBeforeCredits, selfIncomeTaxBeforeCredits, unusedCreditPointsValue, unusedCreditPointsForBusiness, creditPointsUsedForBusiness, businessIncomeTax, incomeTax, insurance, total:round(incomeTax + insurance.total) };
 }
 
 function annualRecommendation(input, parameters, field, cap) {

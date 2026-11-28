@@ -47,18 +47,14 @@
           <label>הכנסה לתקופה (₪)<input id="self-income" name="selfIncome" data-money inputmode="decimal" value="" min="0" required /></label>
           <label>שכר חודשי ברוטו כשכיר (₪)<input id="salary-monthly" name="salaryMonthly" data-money inputmode="decimal" value="" min="0" required /></label>
           <label>לתקופה, חודשים<input id="salary-months" name="salaryMonths" type="number" value="" min="0" max="12" required /></label>
+          <label>קצבה חודשית ברוטו (₪)<input id="annuity-monthly" name="annuityMonthly" data-money inputmode="decimal" value="" min="0" /><small id="annuity-total" class="field-hint field-total"></small><small class="field-hint">קצבה (פנסיה) חייבת במס לפי מדרגות המס: היא ממלאת מדרגות אחרי השכר ולפני העסק, והמס עליה נוסף לחישוב. לביטוח לאומי היא הכנסה שנייה — אינה תופסת את המדרגה המופחתת של העסק.</small></label>
+          <label>מס הכנסה שנוכה מהקצבה — חודשי (₪)<input id="annuity-tax-monthly" name="annuityTaxMonthly" data-money inputmode="decimal" value="" min="0" /><small id="annuity-tax-total" class="field-hint field-total"></small><small class="field-hint">המס שמשלם הקצבה ניכה במקור. יורד מסך מס ההכנסה.</small></label>
           <label>הפקדה שנתית לקרן פנסיה (₪)<input id="pension" name="pension" data-money inputmode="decimal" value="" min="0" required /></label>
           <label>הפקדה שנתית לקרן השתלמות (₪)<input id="study-fund" name="studyFund" data-money inputmode="decimal" value="" min="0" required /></label>
           <label>ביטוח לאומי ומס בריאות ששולמו בפועל — תשלום חודשי (₪)<input id="actual-insurance-monthly" name="actualInsuranceMonthly" data-money inputmode="decimal" value="" min="0" /><small id="actual-insurance-total" class="field-hint field-total"></small><small class="field-hint">סה״כ לתקופה = תשלום חודשי × מספר החודשים. הסה״כ משמש לחישוב היתרה לתשלום או להחזר ולניכוי מס הכנסה: 65% ממנו ייחשבו כדמי ביטוח לאומי, ומהם יוכר ניכוי של 52%.</small></label>
           <label>מס הכנסה ששולם לתקופה (₪)<input id="income-tax-paid" name="incomeTaxPaid" data-money inputmode="decimal" value="" min="0" /><small class="field-hint">סך המס ששולם עבור כל התקופה (למשל מקדמות), לחישוב היתרה לתשלום או להחזר.</small></label>
           <label class="checkbox-field"><input id="old-age-pension" name="oldAgePension" type="checkbox" />מקבל/ת קצבת זיקנה</label>
           <label>נקודות זיכוי שנתיות<input id="credit-points" name="creditPoints" inputmode="decimal" value="2.25" min="0" step="0.25" required /></label>
-          <fieldset class="agreement-fieldset">
-            <legend>סוכם עם הלקוח ושולם בפועל</legend>
-            <p class="field-hint">לתיעוד בלבד — אינו משנה את החישוב. מופיע בהדפסה ובהעתקה.</p>
-            <label>מס הכנסה שסוכם ושולם (₪)<input id="agreed-income-tax" name="agreedIncomeTax" data-money data-agreement inputmode="decimal" value="" min="0" /></label>
-            <label>ביטוח לאומי שסוכם ושולם (₪)<input id="agreed-insurance" name="agreedInsurance" data-money data-agreement inputmode="decimal" value="" min="0" /></label>
-          </fieldset>
           <label class="private-note">תזכורת אישית<textarea id="client-note" name="clientNote" data-private rows="3" placeholder="הערות לעצמך על הלקוח או על הגרסה"></textarea><small class="field-hint">נשמרת עם הגרסה. לא מופיעה בהדפסה ובהעתקה.</small></label>
         </form>
       </section>
@@ -66,7 +62,6 @@
       <section class="results" aria-live="polite">
         <header id="print-header" class="print-only print-header"></header>
         <section id="print-inputs" class="print-only card print-inputs"></section>
-        <section id="print-agreement" class="print-only card print-inputs"></section>
         <div id="data-updated" class="notice hidden no-print">נתוני המס עודכנו. החישוב מתבצע כעת לפי נתונים חדשים.</div>
         <div class="card taxable-card">
           <h2>הכנסה חייבת במס</h2>
@@ -80,7 +75,7 @@
           <div class="taxable-total"><span>הכנסה חייבת למס</span><output id="taxable-income">₪0</output></div>
         </div>
         <div class="result-grid">
-          <article class="card"><h3>מס הכנסה</h3><output id="income-tax">₪0</output></article>
+          <article class="card"><h3 id="income-tax-title">מס הכנסה</h3><output id="income-tax">₪0</output><small id="income-tax-detail"></small></article>
           <article class="card"><h3>ביטוח לאומי</h3><output id="insurance">₪0</output><small id="insurance-monthly"></small></article>
           <article class="card"><h3>הטבת פנסיה מחושבת</h3><output id="pension-benefit">₪0</output><small id="pension-benefit-detail"></small></article>
           <article class="card"><h3>הטבת השתלמות מחושבת</h3><output id="study-benefit">₪0</output><small id="study-benefit-detail"></small></article>
