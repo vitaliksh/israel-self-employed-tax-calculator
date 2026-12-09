@@ -54,8 +54,12 @@ export function calculateBenefits(input, parameters, months = 12) {
   return { pensionContributionForPeriod:round(pensionContributionForPeriod), studyContributionForPeriod:round(studyContributionForPeriod), uninsuredIncome:round(uninsuredIncome), pensionDeduction:round(pensionDeduction), pensionCreditBase:round(pensionCreditBase), pensionCredit:round(pensionCredit), studyEligibleIncome:round(studyEligibleIncome), studyDeduction:round(studyDeduction), totalDeduction:round(pensionDeduction + studyDeduction) };
 }
 
-function calculateCore(input, parameters) {
-  const months = Math.max(0, Math.min(12, input.salaryMonths));
+function calculateCore(rawInput, parameters) {
+  const months = Math.max(0, Math.min(12, rawInput.salaryMonths));
+  // Additional expenses are entered per year: annual × months / 12 is deducted from the period's business income.
+  const expensesForPeriod = round((rawInput.annualExpenses || 0) * periodRatio(months));
+  const businessIncome = { gross: round(rawInput.selfIncome || 0), expensesAnnual: round(rawInput.annualExpenses || 0), expensesForPeriod, net: round(Math.max(0, (rawInput.selfIncome || 0) - expensesForPeriod)) };
+  const input = { ...rawInput, selfIncome: businessIncome.net };
   const salaryAnnual = input.salaryMonthly * months;
   const benefits = calculateBenefits(input, parameters, months);
   // Recognized pension and study-fund deductions reduce the business income base for National Insurance.
@@ -101,7 +105,7 @@ function calculateCore(input, parameters) {
   // A negative result means more was withheld from the annuity than is due.
   const incomeTax = round(businessIncomeTax + annuityTax - annuityTaxWithheld);
   const annuity = { entered: annuityTotal > 0 || annuityTaxWithheld > 0, monthly: round(input.annuityMonthly || 0), total: annuityTotal, taxMonthly: round(input.annuityTaxMonthly || 0), taxWithheld: annuityTaxWithheld, taxBeforeCredits: annuityTaxBeforeCredits, creditPointsUsed: creditPointsUsedForAnnuity, tax: annuityTax, balance: round(annuityTax - annuityTaxWithheld) };
-  return { months, salaryAnnual, annuity, combinedBeforeBenefits, combinedTaxable, benefits, salaryTax, salaryAndAnnuityTax, combinedTax, annuityTaxBeforeCredits, selfIncomeTaxBeforeCredits, unusedCreditPointsValue, unusedCreditPointsForBusiness, creditPointsUsedForBusiness, businessIncomeTax, incomeTax, insurance, total:round(incomeTax + insurance.total) };
+  return { months, salaryAnnual, businessIncome, annuity, combinedBeforeBenefits, combinedTaxable, benefits, salaryTax, salaryAndAnnuityTax, combinedTax, annuityTaxBeforeCredits, selfIncomeTaxBeforeCredits, unusedCreditPointsValue, unusedCreditPointsForBusiness, creditPointsUsedForBusiness, businessIncomeTax, incomeTax, insurance, total:round(incomeTax + insurance.total) };
 }
 
 function annualRecommendation(input, parameters, field, cap) {

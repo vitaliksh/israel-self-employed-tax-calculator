@@ -45,6 +45,7 @@
         <p class="muted">יש להזין סכומים מצטברים מתחילת שנת המס ועד סוף התקופה. ההכנסה מעסק היא רווח לאחר הוצאות עסקיות ולפני הטבות מס אישיות.</p>
         <form id="calculator-form">
           <label>הכנסה לתקופה (₪)<input id="self-income" name="selfIncome" data-money inputmode="decimal" value="" min="0" required /></label>
+          <label>הוצאות נוספות שנתיות (₪)<input id="annual-expenses" name="annualExpenses" data-money inputmode="decimal" value="" min="0" /><small id="annual-expenses-total" class="field-hint field-total"></small><small class="field-hint">סכום שנתי. החלק לתקופה = סכום שנתי ÷ 12 × מספר החודשים, והוא יורד מההכנסה לתקופה.</small></label>
           <label>שכר חודשי ברוטו כשכיר (₪)<input id="salary-monthly" name="salaryMonthly" data-money inputmode="decimal" value="" min="0" required /></label>
           <label>לתקופה, חודשים<input id="salary-months" name="salaryMonths" type="number" value="" min="0" max="12" required /></label>
           <label>קצבה חודשית ברוטו (₪)<input id="annuity-monthly" name="annuityMonthly" data-money inputmode="decimal" value="" min="0" /><small id="annuity-total" class="field-hint field-total"></small><small class="field-hint">קצבה (פנסיה) חייבת במס לפי מדרגות המס: היא ממלאת מדרגות אחרי השכר ולפני העסק, והמס עליה נוסף לחישוב. לביטוח לאומי היא הכנסה שנייה — אינה תופסת את המדרגה המופחתת של העסק.</small></label>
